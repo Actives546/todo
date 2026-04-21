@@ -46,7 +46,7 @@ class TodoItemWidget(QWidget):
     
     def _init_ui(self):
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(10)
         
         self.checkbox = QCheckBox()
@@ -55,43 +55,81 @@ class TodoItemWidget(QWidget):
         layout.addWidget(self.checkbox)
         
         text_layout = QVBoxLayout()
-        text_layout.setSpacing(2)
+        text_layout.setSpacing(4)
+        
+        title_row = QHBoxLayout()
         
         title_font = QFont()
-        title_font.setPointSize(10)
+        title_font.setPointSize(11)
+        title_font.setBold(True)
         if self.todo.is_completed:
             title_font.setStrikeOut(True)
         
         self.title_label = QLabel(self.todo.title)
         self.title_label.setFont(title_font)
         self.title_label.setWordWrap(True)
-        text_layout.addWidget(self.title_label)
+        title_row.addWidget(self.title_label)
+        
+        title_row.addStretch()
+        
+        status_text = "已完成" if self.todo.is_completed else "未完成"
+        status_color = "#27AE60" if self.todo.is_completed else "#E67E22"
+        self.status_label = QLabel(f"[{status_text}]")
+        self.status_label.setStyleSheet(f"color: {status_color}; font-size: 10px; font-weight: bold;")
+        title_row.addWidget(self.status_label)
+        
+        text_layout.addLayout(title_row)
         
         info_layout = QHBoxLayout()
-        info_layout.setSpacing(6)
+        info_layout.setSpacing(12)
         
         category_color = ThemeManager.get_category_color(self.todo.category.value, self.is_dark)
         priority_color = ThemeManager.get_priority_color(self.todo.priority.value, self.is_dark)
         
-        category_dot = QLabel("●")
-        category_dot.setStyleSheet(f"color: {category_color}; font-size: 12px;")
-        category_dot.setToolTip(self.todo.category.value)
-        info_layout.addWidget(category_dot)
+        category_label = QLabel(self.todo.category.value)
+        category_label.setStyleSheet(f"""
+            background-color: {category_color};
+            color: white;
+            padding: 2px 10px;
+            border-radius: 3px;
+            font-size: 10px;
+        """)
+        info_layout.addWidget(category_label)
         
-        priority_dot = QLabel("●")
-        priority_dot.setStyleSheet(f"color: {priority_color}; font-size: 12px;")
-        priority_dot.setToolTip(f"优先级: {self.todo.priority.value}")
-        info_layout.addWidget(priority_dot)
+        priority_label = QLabel(f"优先级: {self.todo.priority.value}")
+        priority_label.setStyleSheet(f"""
+            background-color: {priority_color};
+            color: white;
+            padding: 2px 10px;
+            border-radius: 3px;
+            font-size: 10px;
+        """)
+        info_layout.addWidget(priority_label)
         
         if self.todo.due_date:
-            due_str = self.todo.due_date.strftime("%m-%d")
+            due_str = self.todo.due_date.strftime("%Y-%m-%d")
             today = date.today()
             is_overdue = self.todo.due_date < today and not self.todo.is_completed
             is_today = self.todo.due_date == today and not self.todo.is_completed
             
-            due_color = "#E74C3C" if is_overdue else "#F39C12" if is_today else "#888888"
-            due_label = QLabel(due_str)
-            due_label.setStyleSheet(f"color: {due_color}; font-size: 9px;")
+            if is_overdue:
+                due_bg = "#E74C3C"
+                due_text = f"已过期: {due_str}"
+            elif is_today:
+                due_bg = "#F39C12"
+                due_text = f"今天: {due_str}"
+            else:
+                due_bg = "#3498DB"
+                due_text = f"截止: {due_str}"
+            
+            due_label = QLabel(due_text)
+            due_label.setStyleSheet(f"""
+                background-color: {due_bg};
+                color: white;
+                padding: 2px 10px;
+                border-radius: 3px;
+                font-size: 10px;
+            """)
             info_layout.addWidget(due_label)
         
         info_layout.addStretch()
@@ -100,17 +138,17 @@ class TodoItemWidget(QWidget):
         layout.addLayout(text_layout, stretch=1)
         
         button_layout = QHBoxLayout()
-        button_layout.setSpacing(2)
+        button_layout.setSpacing(6)
         
         self.edit_btn = QPushButton("编辑")
-        self.edit_btn.setFixedSize(48, 28)
-        self.edit_btn.setToolTip("编辑")
+        self.edit_btn.setMinimumWidth(60)
+        self.edit_btn.setToolTip("编辑待办")
         self.edit_btn.clicked.connect(lambda: self.edited.emit(self.todo.id))
         button_layout.addWidget(self.edit_btn)
         
         self.delete_btn = QPushButton("删除")
-        self.delete_btn.setFixedSize(48, 28)
-        self.delete_btn.setToolTip("删除")
+        self.delete_btn.setMinimumWidth(60)
+        self.delete_btn.setToolTip("删除待办")
         self.delete_btn.clicked.connect(lambda: self.deleted.emit(self.todo.id))
         button_layout.addWidget(self.delete_btn)
         
@@ -126,17 +164,26 @@ class TodoItemWidget(QWidget):
         title_font = self.title_label.font()
         title_font.setStrikeOut(is_checked)
         self.title_label.setFont(title_font)
+        
+        status_text = "已完成" if is_checked else "未完成"
+        status_color = "#27AE60" if is_checked else "#E67E22"
+        self.status_label.setText(f"[{status_text}]")
+        self.status_label.setStyleSheet(f"color: {status_color}; font-size: 10px; font-weight: bold;")
+        
+        self.todo.is_completed = is_checked
+        self._update_background()
     
     def _update_background(self):
         if self.todo.is_completed:
-            bg_color = "#F5F5F5" if not self.is_dark else "#1E1E1E"
+            bg_color = "#E8F5E9" if not self.is_dark else "#1B5E20"
         else:
-            bg_color = "#FFFFFF" if not self.is_dark else "#252526"
+            bg_color = "#FFFFFF" if not self.is_dark else "#2D2D2D"
         
         self.setStyleSheet(f"""
             QWidget {{
                 background-color: {bg_color};
-                border-radius: 4px;
+                border-radius: 6px;
+                border: 1px solid {'#E0E0E0' if not self.is_dark else '#404040'};
             }}
         """)
     
@@ -150,6 +197,11 @@ class TodoItemWidget(QWidget):
         title_font.setStrikeOut(todo.is_completed)
         self.title_label.setText(todo.title)
         self.title_label.setFont(title_font)
+        
+        status_text = "已完成" if todo.is_completed else "未完成"
+        status_color = "#27AE60" if todo.is_completed else "#E67E22"
+        self.status_label.setText(f"[{status_text}]")
+        self.status_label.setStyleSheet(f"color: {status_color}; font-size: 10px; font-weight: bold;")
         
         self._update_background()
 
@@ -373,13 +425,23 @@ class MainWindow(QMainWindow):
         
         theme_menu = view_menu.addMenu("主题(&T)")
         
-        light_action = QAction("浅色主题", self)
-        light_action.triggered.connect(lambda: self._switch_theme(ThemeManager.LIGHT_THEME))
-        theme_menu.addAction(light_action)
+        self.light_action = QAction("浅色主题", self)
+        self.light_action.setCheckable(True)
+        self.light_action.setChecked(not self.is_dark)
+        self.light_action.triggered.connect(lambda: self._switch_theme(ThemeManager.LIGHT_THEME))
+        theme_menu.addAction(self.light_action)
         
-        dark_action = QAction("深色主题", self)
-        dark_action.triggered.connect(lambda: self._switch_theme(ThemeManager.DARK_THEME))
-        theme_menu.addAction(dark_action)
+        self.dark_action = QAction("深色主题", self)
+        self.dark_action.setCheckable(True)
+        self.dark_action.setChecked(self.is_dark)
+        self.dark_action.triggered.connect(lambda: self._switch_theme(ThemeManager.DARK_THEME))
+        theme_menu.addAction(self.dark_action)
+        
+        from PyQt6.QtGui import QActionGroup
+        theme_group = QActionGroup(self)
+        theme_group.addAction(self.light_action)
+        theme_group.addAction(self.dark_action)
+        theme_group.setExclusive(True)
         
         help_menu = menu_bar.addMenu("帮助(&H)")
         
@@ -656,6 +718,9 @@ class MainWindow(QMainWindow):
         self.is_dark = theme == ThemeManager.DARK_THEME
         self.settings["theme"] = theme
         self.storage.save_settings(self.settings)
+        
+        self.light_action.setChecked(not self.is_dark)
+        self.dark_action.setChecked(self.is_dark)
         
         app = QApplication.instance()
         ThemeManager.apply_theme(app, theme)
