@@ -46,7 +46,7 @@ class TodoItemWidget(QWidget):
     
     def _init_ui(self):
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(10)
         
         self.checkbox = QCheckBox()
@@ -67,49 +67,31 @@ class TodoItemWidget(QWidget):
         self.title_label.setWordWrap(True)
         text_layout.addWidget(self.title_label)
         
-        if self.todo.description:
-            desc_font = QFont()
-            desc_font.setPointSize(9)
-            self.desc_label = QLabel(self.todo.description[:100] + "..." if len(self.todo.description) > 100 else self.todo.description)
-            self.desc_label.setFont(desc_font)
-            self.desc_label.setStyleSheet("color: #888;")
-            text_layout.addWidget(self.desc_label)
-        
         info_layout = QHBoxLayout()
-        info_layout.setSpacing(8)
+        info_layout.setSpacing(6)
         
         category_color = ThemeManager.get_category_color(self.todo.category.value, self.is_dark)
         priority_color = ThemeManager.get_priority_color(self.todo.priority.value, self.is_dark)
         
-        category_label = QLabel(self.todo.category.value)
-        category_label.setStyleSheet(f"""
-            background-color: {category_color};
-            color: white;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 9px;
-        """)
-        info_layout.addWidget(category_label)
+        category_dot = QLabel("●")
+        category_dot.setStyleSheet(f"color: {category_color}; font-size: 12px;")
+        category_dot.setToolTip(self.todo.category.value)
+        info_layout.addWidget(category_dot)
         
-        priority_label = QLabel(self.todo.priority.value)
-        priority_label.setStyleSheet(f"""
-            background-color: {priority_color};
-            color: white;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 9px;
-        """)
-        info_layout.addWidget(priority_label)
+        priority_dot = QLabel("●")
+        priority_dot.setStyleSheet(f"color: {priority_color}; font-size: 12px;")
+        priority_dot.setToolTip(f"优先级: {self.todo.priority.value}")
+        info_layout.addWidget(priority_dot)
         
         if self.todo.due_date:
-            due_str = self.todo.due_date.strftime("%Y-%m-%d")
+            due_str = self.todo.due_date.strftime("%m-%d")
             today = date.today()
             is_overdue = self.todo.due_date < today and not self.todo.is_completed
             is_today = self.todo.due_date == today and not self.todo.is_completed
             
-            due_style = "color: #E74C3C;" if is_overdue else "color: #F39C12;" if is_today else "color: #888;"
-            due_label = QLabel(f"📅 {due_str}")
-            due_label.setStyleSheet(due_style + "font-size: 9px;")
+            due_color = "#E74C3C" if is_overdue else "#F39C12" if is_today else "#888888"
+            due_label = QLabel(due_str)
+            due_label.setStyleSheet(f"color: {due_color}; font-size: 9px;")
             info_layout.addWidget(due_label)
         
         info_layout.addStretch()
@@ -118,16 +100,16 @@ class TodoItemWidget(QWidget):
         layout.addLayout(text_layout, stretch=1)
         
         button_layout = QHBoxLayout()
-        button_layout.setSpacing(4)
+        button_layout.setSpacing(2)
         
-        self.edit_btn = QPushButton("✏️")
-        self.edit_btn.setFixedSize(32, 32)
+        self.edit_btn = QPushButton("编辑")
+        self.edit_btn.setFixedSize(48, 28)
         self.edit_btn.setToolTip("编辑")
         self.edit_btn.clicked.connect(lambda: self.edited.emit(self.todo.id))
         button_layout.addWidget(self.edit_btn)
         
-        self.delete_btn = QPushButton("🗑️")
-        self.delete_btn.setFixedSize(32, 32)
+        self.delete_btn = QPushButton("删除")
+        self.delete_btn.setFixedSize(48, 28)
         self.delete_btn.setToolTip("删除")
         self.delete_btn.clicked.connect(lambda: self.deleted.emit(self.todo.id))
         button_layout.addWidget(self.delete_btn)
@@ -147,14 +129,14 @@ class TodoItemWidget(QWidget):
     
     def _update_background(self):
         if self.todo.is_completed:
-            bg_color = "#E8F5E9" if not self.is_dark else "#1B5E20"
+            bg_color = "#F5F5F5" if not self.is_dark else "#1E1E1E"
         else:
-            bg_color = "#FFFFFF" if not self.is_dark else "#2A2A2A"
+            bg_color = "#FFFFFF" if not self.is_dark else "#252526"
         
         self.setStyleSheet(f"""
             QWidget {{
                 background-color: {bg_color};
-                border-radius: 6px;
+                border-radius: 4px;
             }}
         """)
     
@@ -463,6 +445,7 @@ class MainWindow(QMainWindow):
         
         self.todo_list = DraggableListWidget()
         self.todo_list.setSpacing(6)
+        self.todo_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.todo_list.setStyleSheet("""
             QListWidget {
                 border: 1px solid #E0E0E0;
@@ -667,14 +650,17 @@ class MainWindow(QMainWindow):
             self.status_bar.showMessage(f"✓ 已清除 {len(completed)} 个已完成的待办")
     
     def _switch_theme(self, theme: str):
+        from PyQt6.QtWidgets import QApplication
+        
         self.current_theme = theme
         self.is_dark = theme == ThemeManager.DARK_THEME
         self.settings["theme"] = theme
         self.storage.save_settings(self.settings)
         
-        ThemeManager.apply_theme(self.window().window(), theme)
+        app = QApplication.instance()
+        ThemeManager.apply_theme(app, theme)
         self._refresh_display()
-        self.status_bar.showMessage(f"✓ 已切换到{'深色' if self.is_dark else '浅色'}主题")
+        self.status_bar.showMessage(f"已切换到{'深色' if self.is_dark else '浅色'}主题")
     
     def _export_todos(self, format: str):
         if not self.todos:
@@ -707,14 +693,14 @@ class MainWindow(QMainWindow):
             else:
                 lines = []
                 for i, t in enumerate(self.todos, 1):
-                    status = "✓" if t.is_completed else "○"
-                    lines.append(f"[{status}] {i}. {t.title}")
+                    status = "[X]" if t.is_completed else "[ ]"
+                    lines.append(f"{status} {i}. {t.title}")
                     if t.description:
-                        lines.append(f"   描述: {t.description}")
-                    lines.append(f"   分类: {t.category.value} | 优先级: {t.priority.value}")
+                        lines.append(f"    描述: {t.description}")
+                    lines.append(f"    分类: {t.category.value} | 优先级: {t.priority.value}")
                     if t.due_date:
-                        lines.append(f"   截止日期: {t.due_date.strftime('%Y-%m-%d')}")
-                    lines.append(f"   创建时间: {t.created_at.strftime('%Y-%m-%d %H:%M')}")
+                        lines.append(f"    截止日期: {t.due_date.strftime('%Y-%m-%d')}")
+                    lines.append(f"    创建时间: {t.created_at.strftime('%Y-%m-%d %H:%M')}")
                     lines.append("")
                 
                 with open(file_path, "w", encoding="utf-8") as f:
